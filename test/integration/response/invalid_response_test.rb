@@ -50,36 +50,6 @@ describe Pigeon::Response do
     end
 
     describe 'receiving unsupported message framing' do
-      it 'rejects a 200 response without headers' do
-        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
-          HTTP/1.1 200 OK
-
-        HTTP
-        io = StringIO.new("#{header}Hello")
-
-        error = assert_raises(Pigeon::ParseError) do
-          Pigeon::Response.read(io)
-        end
-
-        assert_equal 'Content-Length is required by read', error.message
-      end
-
-      it 'rejects a response without Content-Length' do
-        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
-          HTTP/1.1 200 OK
-          Content-Type: text/plain
-          Connection: close
-
-        HTTP
-        io = StringIO.new("#{header}Hello")
-
-        error = assert_raises(Pigeon::ParseError) do
-          Pigeon::Response.read(io)
-        end
-
-        assert_equal 'Content-Length is required by read', error.message
-      end
-
       it 'rejects a response with Transfer-Encoding' do
         header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK

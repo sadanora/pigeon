@@ -40,7 +40,7 @@ module Pigeon
       raise Pigeon::ParseError, 'Transfer-Encoding is not supported by read' if parsed_head.transfer_encoding?
 
       content_length = parsed_head.content_length
-      raise Pigeon::ParseError, 'Content-Length is required by read' if content_length.nil?
+      return @io.read if content_length.nil?
 
       body = @io.read(content_length) || ''
       raise Pigeon::ParseError, 'Body is shorter than Content-Length' if body.bytesize < content_length

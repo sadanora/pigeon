@@ -22,6 +22,33 @@ describe Pigeon::Response do
         assert_equal 'Hello', response.body
       end
 
+      it 'reads the body through EOF when Content-Length is absent' do
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
+          HTTP/1.1 200 OK
+          Content-Type: text/plain
+          Connection: close
+
+        HTTP
+        io = StringIO.new("#{header}Hello")
+
+        response = Pigeon::Response.read(io)
+
+        assert_equal 'Hello', response.body
+        assert_nil response.head.content_length
+      end
+
+      it 'reads the body through EOF when no headers are present' do
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
+          HTTP/1.1 200 OK
+
+        HTTP
+        io = StringIO.new("#{header}Hello")
+
+        response = Pigeon::Response.read(io)
+
+        assert_equal 'Hello', response.body
+      end
+
       it 'reads the body when the reason phrase contains 204' do
         header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 404 Error 204
