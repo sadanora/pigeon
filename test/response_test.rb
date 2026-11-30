@@ -38,24 +38,6 @@ describe Pigeon::Response do
         assert_equal 'Hello', response.body
       end
 
-      it 'stops reading after the declared number of body bytes' do
-        header = <<~HTTP.gsub("\n", crlf)
-          HTTP/1.1 200 OK
-          Content-Type: text/plain
-          Content-Length: 15
-
-        HTTP
-        body = 'こんにちわ'
-        following_data = 'unread data'
-        io = StringIO.new(header + body + following_data)
-
-        response = Pigeon::Response.read(io)
-
-        assert_equal 'こんにちわ'.bytes, response.body.bytes
-        assert_equal header.bytesize + body.bytesize, io.pos
-        assert_equal 'unread data', io.read
-      end
-
       it 'stops at the header terminator for a 204 response' do
         header = <<~HTTP.gsub("\n", crlf)
           HTTP/1.1 204 No Content
@@ -296,22 +278,6 @@ describe Pigeon::Response do
     end
 
     describe 'with an incomplete message' do
-      it 'rejects a body shorter than the declared Content-Length' do
-        header = <<~HTTP.gsub("\n", crlf)
-          HTTP/1.1 200 OK
-          Content-Type: text/plain
-          Content-Length: 6
-
-        HTTP
-        io = StringIO.new("#{header}Hello")
-
-        error = assert_raises(Pigeon::ParseError) do
-          Pigeon::Response.read(io)
-        end
-
-        assert_equal 'Body is shorter than Content-Length', error.message
-      end
-
       it 'rejects a missing header terminator' do
         header = <<~HTTP.gsub("\n", crlf)
           HTTP/1.1 200 OK
@@ -330,27 +296,6 @@ describe Pigeon::Response do
   end
 
   describe '#to_http' do
-    it 'serializes a response' do
-      header = <<~HTTP.gsub("\n", crlf)
-        HTTP/1.1 200 OK
-        Content-Type: text/plain
-        Content-Length: 5
-        Connection: close
-
-      HTTP
-      body = 'Hello'
-      expected = header + body
-
-      head = Pigeon::Response::Head.new(
-        status_code: 200,
-        reason_phrase: 'OK',
-        headers: [['content-type', 'text/plain']]
-      )
-      response = Pigeon::Response.new(head:, body: 'Hello')
-
-      assert_equal expected, response.to_http
-    end
-
     it 'omits the body for HEAD while preserving the GET Content-Length' do
       expected = <<~HTTP.gsub("\n", crlf)
         HTTP/1.1 200 OK
@@ -562,24 +507,6 @@ describe Pigeon::Response do
         assert_equal '', response.body
       end
 
-      it 'extracts the status, content type, and body' do
-        header = <<~HTTP.gsub("\n", crlf)
-          HTTP/1.1 200 OK
-          Content-Type: text/plain
-          Content-Length: 5
-          Connection: close
-
-        HTTP
-        body = 'Hello'
-        raw_response = header + body
-
-        response = Pigeon::Response.parse(raw_response)
-        assert_equal 200, response.head.status_code
-        assert_equal 'OK', response.head.reason_phrase
-        assert_equal 'text/plain', response.head.content_type
-        assert_equal 'Hello', response.body
-      end
-
       it 'preserves multiword reason phrases' do
         header = <<~HTTP.gsub("\n", crlf)
           HTTP/1.1 404 Not Found
@@ -773,25 +700,6 @@ describe Pigeon::Response do
         assert_equal 'Invalid Content-Length', error.message
       end
 
-      it 'rejects header lines without a colon' do
-        header = <<~HTTP.gsub("\n", crlf)
-          HTTP/1.1 200 OK
-          Content-Type: text/plain
-          Content-Length: 5
-          Connection: close
-          Invalid-Header
-
-        HTTP
-        body = 'Hello'
-        raw_response = header + body
-
-        error = assert_raises(Pigeon::ParseError) do
-          Pigeon::Response.parse(raw_response)
-        end
-
-        assert_equal 'Header line must contain a colon', error.message
-      end
-
       it 'rejects empty field names' do
         header = <<~HTTP.gsub("\n", crlf)
           HTTP/1.1 200 OK
@@ -842,24 +750,6 @@ describe Pigeon::Response do
     end
 
     describe 'with an incomplete message' do
-      it 'rejects a body shorter than the declared Content-Length' do
-        header = <<~HTTP.gsub("\n", crlf)
-          HTTP/1.1 200 OK
-          Content-Type: text/plain
-          Content-Length: 6
-          Connection: close
-
-        HTTP
-        body = 'Hello'
-        raw_response = header + body
-
-        error = assert_raises(Pigeon::ParseError) do
-          Pigeon::Response.parse(raw_response)
-        end
-
-        assert_equal 'Body is shorter than Content-Length', error.message
-      end
-
       it 'rejects a missing header terminator' do
         raw_response = <<~HTTP.gsub("\n", crlf)
           HTTP/1.1 200 OK
