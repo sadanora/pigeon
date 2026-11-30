@@ -3,3 +3,7 @@
 $LOAD_PATH.unshift File.expand_path('../lib', __dir__)
 
 require 'minitest/autorun'
+
+module TestHelper
+  CRLF = "\r\n"
+end

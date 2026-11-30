@@ -5,12 +5,10 @@ require 'pigeon'
 require 'stringio'
 
 describe Pigeon::Response do
-  let(:crlf) { "\r\n" }
-
   describe 'responses to HEAD requests' do
     describe 'receiving a response' do
       it 'does not read a body for a HEAD response with Content-Length' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
           Content-Type: text/plain
           Content-Length: 5
@@ -28,7 +26,7 @@ describe Pigeon::Response do
       end
 
       it 'does not require Content-Length for a HEAD response' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
           Content-Type: text/plain
 
@@ -47,7 +45,7 @@ describe Pigeon::Response do
 
     describe 'sending a response' do
       it 'omits the body for HEAD while preserving the GET Content-Length' do
-        expected = <<~HTTP.gsub("\n", crlf)
+        expected = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
           Content-Type: text/plain
           Content-Length: 5

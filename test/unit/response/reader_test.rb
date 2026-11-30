@@ -5,11 +5,9 @@ require 'pigeon'
 require 'stringio'
 
 describe Pigeon::Response::Reader do
-  let(:crlf) { "\r\n" }
-
   describe '#read' do
     it 'stops reading after the declared number of body bytes' do
-      header = <<~HTTP.gsub("\n", crlf)
+      header = <<~HTTP.gsub("\n", TestHelper::CRLF)
         HTTP/1.1 200 OK
         Content-Type: text/plain
         Content-Length: 15
@@ -27,7 +25,7 @@ describe Pigeon::Response::Reader do
     end
 
     it 'rejects a body shorter than the declared Content-Length' do
-      header = <<~HTTP.gsub("\n", crlf)
+      header = <<~HTTP.gsub("\n", TestHelper::CRLF)
         HTTP/1.1 200 OK
         Content-Type: text/plain
         Content-Length: 6

@@ -5,12 +5,10 @@ require 'pigeon'
 require 'stringio'
 
 describe Pigeon::Response do
-  let(:crlf) { "\r\n" }
-
   describe 'responses that allow a body' do
     describe 'receiving a response from an IO' do
       it 'reads a Content-Length-framed response from an IO' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
           Content-Type: text/plain
           Content-Length: 5
@@ -25,7 +23,7 @@ describe Pigeon::Response do
       end
 
       it 'reads the body when the reason phrase contains 204' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 404 Error 204
           Content-Type: text/plain
           Content-Length: 5
@@ -39,7 +37,7 @@ describe Pigeon::Response do
       end
 
       it 'reads the body when the request method is GET' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
           Content-Type: text/plain
           Content-Length: 5
@@ -59,7 +57,7 @@ describe Pigeon::Response do
 
     describe 'parsing a received message' do
       it 'preserves repeated response headers in their received order' do
-        raw_response = <<~HTTP.gsub("\n", crlf)
+        raw_response = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
           X-Note: first
           x-note: second
@@ -72,7 +70,7 @@ describe Pigeon::Response do
       end
 
       it 'extracts Content-Length as an integer' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
           Content-Type: text/plain
           Content-Length: 5
@@ -88,7 +86,7 @@ describe Pigeon::Response do
       end
 
       it 'accepts a response without Content-Type' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
           Content-Length: 5
           Connection: close
@@ -104,7 +102,7 @@ describe Pigeon::Response do
       end
 
       it 'does not infer Content-Length from the body when the header is absent' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
           Content-Type: text/plain
           Connection: close
@@ -120,7 +118,7 @@ describe Pigeon::Response do
       end
 
       it 'preserves a declared Content-Length of zero' do
-        raw_response = <<~HTTP.gsub("\n", crlf)
+        raw_response = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
           Content-Type: text/plain
           Content-Length: 0
@@ -135,7 +133,7 @@ describe Pigeon::Response do
       end
 
       it 'preserves multiword reason phrases' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 404 Not Found
           Content-Type: text/plain
           Content-Length: 9
@@ -150,7 +148,7 @@ describe Pigeon::Response do
       end
 
       it 'preserves CRLF within the body' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
           Content-Type: text/plain
           Content-Length: 12
@@ -164,7 +162,7 @@ describe Pigeon::Response do
       end
 
       it 'preserves the HTTP version' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.0 200 OK
           Content-Type: text/plain
           Content-Length: 5
@@ -182,7 +180,7 @@ describe Pigeon::Response do
 
     describe 'sending a response' do
       it 'includes the body when the request method is GET' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
           Content-Type: text/plain
           Content-Length: 5
@@ -202,7 +200,7 @@ describe Pigeon::Response do
       end
 
       it 'serializes the specified HTTP version' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.0 200 OK
           Content-Type: text/plain
           Content-Length: 5
@@ -224,7 +222,7 @@ describe Pigeon::Response do
       end
 
       it 'serializes without Content-Type' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
           Content-Length: 5
           Connection: close

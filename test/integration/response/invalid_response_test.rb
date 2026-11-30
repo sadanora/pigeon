@@ -5,12 +5,10 @@ require 'pigeon'
 require 'stringio'
 
 describe Pigeon::Response do
-  let(:crlf) { "\r\n" }
-
   describe 'invalid or unsupported responses' do
     describe 'receiving an invalid message from an IO' do
       it 'rejects a nonnumeric Content-Length' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
           Content-Type: text/plain
           Content-Length: abc
@@ -36,7 +34,7 @@ describe Pigeon::Response do
       end
 
       it 'rejects a missing header terminator' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
           Content-Type: text/plain
           Content-Length: 0
@@ -53,7 +51,7 @@ describe Pigeon::Response do
 
     describe 'receiving unsupported message framing' do
       it 'rejects a 200 response without headers' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
 
         HTTP
@@ -67,7 +65,7 @@ describe Pigeon::Response do
       end
 
       it 'rejects a response without Content-Length' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
           Content-Type: text/plain
           Connection: close
@@ -83,13 +81,13 @@ describe Pigeon::Response do
       end
 
       it 'rejects a response with Transfer-Encoding' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
           Content-Type: text/plain
           Transfer-Encoding: chunked
 
         HTTP
-        body = <<~HTTP.gsub("\n", crlf)
+        body = <<~HTTP.gsub("\n", TestHelper::CRLF)
           5
           Hello
           0
@@ -107,7 +105,7 @@ describe Pigeon::Response do
 
     describe 'parsing an invalid status line' do
       it 'rejects a status code with fewer than three digits' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 20 OK
           Content-Type: text/plain
           Content-Length: 5
@@ -125,7 +123,7 @@ describe Pigeon::Response do
       end
 
       it 'rejects a status code with more than three digits' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 2000 OK
           Content-Type: text/plain
           Content-Length: 5
@@ -143,7 +141,7 @@ describe Pigeon::Response do
       end
 
       it 'rejects a nonnumeric status code' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 abc OK
           Content-Type: text/plain
           Content-Length: 5
@@ -161,7 +159,7 @@ describe Pigeon::Response do
       end
 
       it 'rejects an invalid HTTP version' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           INVALID 200 OK
           Content-Type: text/plain
           Content-Length: 5
@@ -179,7 +177,7 @@ describe Pigeon::Response do
       end
 
       it 'rejects an HTTP version without a minor number' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1 200 OK
           Content-Type: text/plain
           Content-Length: 5
@@ -199,7 +197,7 @@ describe Pigeon::Response do
 
     describe 'parsing invalid headers' do
       it 'rejects a nonnumeric Content-Length' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
           Content-Type: text/plain
           Content-Length: abc
@@ -217,7 +215,7 @@ describe Pigeon::Response do
       end
 
       it 'rejects a negative Content-Length' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
           Content-Type: text/plain
           Content-Length: -5
@@ -235,7 +233,7 @@ describe Pigeon::Response do
       end
 
       it 'rejects an empty Content-Length' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
           Content-Type: text/plain
           Content-Length:
@@ -253,7 +251,7 @@ describe Pigeon::Response do
       end
 
       it 'rejects empty field names' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
           Content-Type: text/plain
           Content-Length: 5
@@ -272,7 +270,7 @@ describe Pigeon::Response do
       end
 
       it 'rejects field names containing spaces' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
           Content-Type: text/plain
           Content-Length: 5
@@ -301,7 +299,7 @@ describe Pigeon::Response do
       end
 
       it 'rejects a missing header terminator' do
-        raw_response = <<~HTTP.gsub("\n", crlf)
+        raw_response = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
           Content-Type: text/plain
           Content-Length: 0

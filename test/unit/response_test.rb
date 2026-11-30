@@ -4,11 +4,9 @@ require_relative '../test_helper'
 require 'pigeon'
 
 describe Pigeon::Response do
-  let(:crlf) { "\r\n" }
-
   describe '#to_http' do
     it 'serializes a response' do
-      header = <<~HTTP.gsub("\n", crlf)
+      header = <<~HTTP.gsub("\n", TestHelper::CRLF)
         HTTP/1.1 200 OK
         Content-Type: text/plain
         Content-Length: 5

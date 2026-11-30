@@ -5,16 +5,14 @@ require 'pigeon'
 require 'stringio'
 
 describe Pigeon::Response do
-  let(:crlf) { "\r\n" }
-
   describe 'responses with status codes that forbid a body' do
     describe 'receiving an informational response' do
       it 'leaves the following response unread after a 100 response' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 100 Continue
 
         HTTP
-        following_header = <<~HTTP.gsub("\n", crlf)
+        following_header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
           Content-Type: text/plain
           Content-Length: 5
@@ -31,7 +29,7 @@ describe Pigeon::Response do
       end
 
       it 'stops at the header terminator for a 199 response' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 199 Informational
 
         HTTP
@@ -48,7 +46,7 @@ describe Pigeon::Response do
 
     describe 'receiving a 204 response' do
       it 'stops at the header terminator for a 204 response' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 204 No Content
 
         HTTP
@@ -63,7 +61,7 @@ describe Pigeon::Response do
       end
 
       it 'stops at the header terminator for a 204 response with headers' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 204 No Content
           Date: Tue, 24 Nov 2026 00:00:00 GMT
 
@@ -81,7 +79,7 @@ describe Pigeon::Response do
 
     describe 'receiving a 304 response' do
       it 'stops at the header terminator for a 304 response' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 304 Not Modified
           Date: Wed, 25 Nov 2026 00:00:00 GMT
 
@@ -97,7 +95,7 @@ describe Pigeon::Response do
       end
 
       it 'does not use Content-Length as the body length of a 304 response' do
-        header = <<~HTTP.gsub("\n", crlf)
+        header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 304 Not Modified
           Date: Wed, 25 Nov 2026 00:00:00 GMT
           Content-Length: 5
@@ -117,7 +115,7 @@ describe Pigeon::Response do
 
     describe 'sending a response' do
       it 'omits the body and Content-Length for a 100 response' do
-        expected = <<~HTTP.gsub("\n", crlf)
+        expected = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 100 Continue
           Connection: close
 
@@ -129,7 +127,7 @@ describe Pigeon::Response do
       end
 
       it 'omits the body and Content-Length for a 199 response' do
-        expected = <<~HTTP.gsub("\n", crlf)
+        expected = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 199 Informational
           Connection: close
 
@@ -141,7 +139,7 @@ describe Pigeon::Response do
       end
 
       it 'omits the body and Content-Length for a 204 response' do
-        expected = <<~HTTP.gsub("\n", crlf)
+        expected = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 204 No Content
           Connection: close
 
@@ -154,7 +152,7 @@ describe Pigeon::Response do
       end
 
       it 'omits the body and Content-Length for a 304 response' do
-        expected = <<~HTTP.gsub("\n", crlf)
+        expected = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 304 Not Modified
           Connection: close
 

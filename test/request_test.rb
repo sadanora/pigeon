@@ -4,8 +4,6 @@ require_relative 'test_helper'
 require 'pigeon'
 
 describe Pigeon::Request do
-  let(:crlf) { "\r\n" }
-
   describe '#to_http' do
     it 'serializes a GET request' do
       request = Pigeon::Request.new(
@@ -14,7 +12,7 @@ describe Pigeon::Request do
         host: 'localhost:8080'
       )
 
-      expected = <<~HTTP.gsub("\n", crlf)
+      expected = <<~HTTP.gsub("\n", TestHelper::CRLF)
         GET / HTTP/1.1
         Host: localhost:8080
         Connection: close
@@ -32,7 +30,7 @@ describe Pigeon::Request do
         host: 'localhost:8080'
       )
 
-      expected = <<~HTTP.gsub("\n", crlf)
+      expected = <<~HTTP.gsub("\n", TestHelper::CRLF)
         GET / HTTP/1.0
         Host: localhost:8080
         Connection: close
@@ -46,7 +44,7 @@ describe Pigeon::Request do
   describe '.parse' do
     describe 'with a valid request' do
       it 'extracts the method, target, and host' do
-        raw_request = <<~HTTP.gsub("\n", crlf)
+        raw_request = <<~HTTP.gsub("\n", TestHelper::CRLF)
           GET / HTTP/1.1
           Host: localhost:8080
           Connection: close
@@ -61,7 +59,7 @@ describe Pigeon::Request do
       end
 
       it 'accepts mixed-case Host header names' do
-        raw_request = <<~HTTP.gsub("\n", crlf)
+        raw_request = <<~HTTP.gsub("\n", TestHelper::CRLF)
           GET / HTTP/1.1
           hOsT: localhost:8080
           Connection: close
@@ -74,7 +72,7 @@ describe Pigeon::Request do
       end
 
       it 'finds Host after Connection' do
-        raw_request = <<~HTTP.gsub("\n", crlf)
+        raw_request = <<~HTTP.gsub("\n", TestHelper::CRLF)
           GET /hello HTTP/1.1
           Connection: close
           Host: localhost:8080
@@ -89,7 +87,7 @@ describe Pigeon::Request do
       end
 
       it 'preserves the HTTP version' do
-        raw_request = <<~HTTP.gsub("\n", crlf)
+        raw_request = <<~HTTP.gsub("\n", TestHelper::CRLF)
           GET / HTTP/1.0
           Host: localhost:8080
 
@@ -103,7 +101,7 @@ describe Pigeon::Request do
 
     describe 'with an invalid request line' do
       it 'rejects extra components' do
-        raw_request = <<~HTTP.gsub("\n", crlf)
+        raw_request = <<~HTTP.gsub("\n", TestHelper::CRLF)
           GET / HTTP/1.1 extra
           Host: localhost:8080
 
@@ -117,7 +115,7 @@ describe Pigeon::Request do
       end
 
       it 'rejects missing components' do
-        raw_request = <<~HTTP.gsub("\n", crlf)
+        raw_request = <<~HTTP.gsub("\n", TestHelper::CRLF)
           GET /
           Host: localhost:8080
 
@@ -131,7 +129,7 @@ describe Pigeon::Request do
       end
 
       it 'rejects invalid HTTP version' do
-        raw_request = <<~HTTP.gsub("\n", crlf)
+        raw_request = <<~HTTP.gsub("\n", TestHelper::CRLF)
           GET / INVALID
           HOST: localhost:8080
 
@@ -145,7 +143,7 @@ describe Pigeon::Request do
       end
 
       it 'rejects an HTTP version without a minor number' do
-        raw_request = <<~HTTP.gsub("\n", crlf)
+        raw_request = <<~HTTP.gsub("\n", TestHelper::CRLF)
           GET / HTTP/1
           Host: localhost:8080
 
@@ -161,7 +159,7 @@ describe Pigeon::Request do
 
     describe 'with invalid headers' do
       it 'rejects field names containing spaces' do
-        raw_request = <<~HTTP.gsub("\n", crlf)
+        raw_request = <<~HTTP.gsub("\n", TestHelper::CRLF)
           GET / HTTP/1.1
           Host: localhost:8080
           Invalid Header: value
@@ -176,7 +174,7 @@ describe Pigeon::Request do
       end
 
       it 'rejects empty field names' do
-        raw_request = <<~HTTP.gsub("\n", crlf)
+        raw_request = <<~HTTP.gsub("\n", TestHelper::CRLF)
           GET / HTTP/1.1
           Host: localhost:8080
           : value
@@ -191,7 +189,7 @@ describe Pigeon::Request do
       end
 
       it 'rejects header lines without a colon' do
-        raw_request = <<~HTTP.gsub("\n", crlf)
+        raw_request = <<~HTTP.gsub("\n", TestHelper::CRLF)
           GET / HTTP/1.1
           Host: localhost:8080
           Invalid-Header
@@ -206,7 +204,7 @@ describe Pigeon::Request do
       end
 
       it 'rejects a missing Host header' do
-        raw_request = <<~HTTP.gsub("\n", crlf)
+        raw_request = <<~HTTP.gsub("\n", TestHelper::CRLF)
           GET / HTTP/1.1
           Connection: close
 
@@ -232,7 +230,7 @@ describe Pigeon::Request do
 
     describe 'with an incomplete message' do
       it 'rejects a missing header terminator' do
-        raw_request = <<~HTTP.gsub("\n", crlf)
+        raw_request = <<~HTTP.gsub("\n", TestHelper::CRLF)
           GET / HTTP/1.1
           Host: localhost:8080
           Connection: close

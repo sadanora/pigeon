@@ -4,11 +4,9 @@ require_relative '../../test_helper'
 require 'pigeon'
 
 describe Pigeon::Response::Parser do
-  let(:crlf) { "\r\n" }
-
   describe '.parse' do
     it 'extracts the status, content type, and body' do
-      header = <<~HTTP.gsub("\n", crlf)
+      header = <<~HTTP.gsub("\n", TestHelper::CRLF)
         HTTP/1.1 200 OK
         Content-Type: text/plain
         Content-Length: 5
@@ -26,7 +24,7 @@ describe Pigeon::Response::Parser do
     end
 
     it 'rejects a body shorter than the declared Content-Length' do
-      header = <<~HTTP.gsub("\n", crlf)
+      header = <<~HTTP.gsub("\n", TestHelper::CRLF)
         HTTP/1.1 200 OK
         Content-Type: text/plain
         Content-Length: 6
@@ -46,7 +44,7 @@ describe Pigeon::Response::Parser do
 
   describe '.parse_head' do
     it 'returns the parsed status and headers without a body' do
-      head = <<~HTTP.gsub("\n", crlf)
+      head = <<~HTTP.gsub("\n", TestHelper::CRLF)
         HTTP/1.1 200 OK
         Content-Type: text/plain
         Content-Length: 5
@@ -71,7 +69,7 @@ describe Pigeon::Response::Parser do
     end
 
     it 'rejects header lines without a colon' do
-      head = <<~HTTP.gsub("\n", crlf)
+      head = <<~HTTP.gsub("\n", TestHelper::CRLF)
         HTTP/1.1 200 OK
         Invalid-Header
 
