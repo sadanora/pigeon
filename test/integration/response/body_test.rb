@@ -1,0 +1,247 @@
+# frozen_string_literal: true
+
+require_relative '../../test_helper'
+require 'pigeon'
+require 'stringio'
+
+describe Pigeon::Response do
+  let(:crlf) { "\r\n" }
+
+  describe 'responses that allow a body' do
+    describe 'receiving a response from an IO' do
+      it 'reads a Content-Length-framed response from an IO' do
+        header = <<~HTTP.gsub("\n", crlf)
+          HTTP/1.1 200 OK
+          Content-Type: text/plain
+          Content-Length: 5
+
+        HTTP
+        body = 'Hello'
+        io = StringIO.new(header + body)
+
+        response = Pigeon::Response.read(io)
+
+        assert_equal 'Hello', response.body
+      end
+
+      it 'reads the body when the reason phrase contains 204' do
+        header = <<~HTTP.gsub("\n", crlf)
+          HTTP/1.1 404 Error 204
+          Content-Type: text/plain
+          Content-Length: 5
+
+        HTTP
+        io = StringIO.new("#{header}Hello")
+
+        response = Pigeon::Response.read(io)
+
+        assert_equal 'Hello', response.body
+      end
+
+      it 'reads the body when the request method is GET' do
+        header = <<~HTTP.gsub("\n", crlf)
+          HTTP/1.1 200 OK
+          Content-Type: text/plain
+          Content-Length: 5
+
+        HTTP
+        body = 'Hello'
+        following_data = 'unread data'
+        io = StringIO.new(header + body + following_data)
+
+        response = Pigeon::Response.read(io, request_method: 'GET')
+
+        assert_equal 'Hello', response.body
+        assert_equal header.bytesize + body.bytesize, io.pos
+        assert_equal following_data, io.read
+      end
+    end
+
+    describe 'parsing a received message' do
+      it 'preserves repeated response headers in their received order' do
+        raw_response = <<~HTTP.gsub("\n", crlf)
+          HTTP/1.1 200 OK
+          X-Note: first
+          x-note: second
+
+        HTTP
+
+        response = Pigeon::Response.parse(raw_response)
+
+        assert_equal [%w[x-note first], %w[x-note second]], response.head.headers
+      end
+
+      it 'extracts Content-Length as an integer' do
+        header = <<~HTTP.gsub("\n", crlf)
+          HTTP/1.1 200 OK
+          Content-Type: text/plain
+          Content-Length: 5
+          Connection: close
+
+        HTTP
+        body = 'Hello'
+        raw_response = header + body
+
+        response = Pigeon::Response.parse(raw_response)
+
+        assert_equal 5, response.head.content_length
+      end
+
+      it 'accepts a response without Content-Type' do
+        header = <<~HTTP.gsub("\n", crlf)
+          HTTP/1.1 200 OK
+          Content-Length: 5
+          Connection: close
+
+        HTTP
+        body = 'Hello'
+        raw_response = header + body
+
+        response = Pigeon::Response.parse(raw_response)
+
+        assert_nil response.head.content_type
+        assert_equal 'Hello', response.body
+      end
+
+      it 'does not infer Content-Length from the body when the header is absent' do
+        header = <<~HTTP.gsub("\n", crlf)
+          HTTP/1.1 200 OK
+          Content-Type: text/plain
+          Connection: close
+
+        HTTP
+        body = 'Hello'
+        raw_response = header + body
+
+        response = Pigeon::Response.parse(raw_response)
+
+        assert_nil response.head.content_length
+        assert_equal 'Hello', response.body
+      end
+
+      it 'preserves a declared Content-Length of zero' do
+        raw_response = <<~HTTP.gsub("\n", crlf)
+          HTTP/1.1 200 OK
+          Content-Type: text/plain
+          Content-Length: 0
+          Connection: close
+
+        HTTP
+
+        response = Pigeon::Response.parse(raw_response)
+
+        assert_equal 0, response.head.content_length
+        assert_equal '', response.body
+      end
+
+      it 'preserves multiword reason phrases' do
+        header = <<~HTTP.gsub("\n", crlf)
+          HTTP/1.1 404 Not Found
+          Content-Type: text/plain
+          Content-Length: 9
+          Connection: close
+
+        HTTP
+        body = 'Not Found'
+        response = Pigeon::Response.parse(header + body)
+
+        assert_equal 404, response.head.status_code
+        assert_equal 'Not Found', response.head.reason_phrase
+      end
+
+      it 'preserves CRLF within the body' do
+        header = <<~HTTP.gsub("\n", crlf)
+          HTTP/1.1 200 OK
+          Content-Type: text/plain
+          Content-Length: 12
+          Connection: close
+
+        HTTP
+        body = "Hello\r\nWorld"
+        response = Pigeon::Response.parse(header + body)
+
+        assert_equal "Hello\r\nWorld", response.body
+      end
+
+      it 'preserves the HTTP version' do
+        header = <<~HTTP.gsub("\n", crlf)
+          HTTP/1.0 200 OK
+          Content-Type: text/plain
+          Content-Length: 5
+          Connection: close
+
+        HTTP
+        body = 'Hello'
+        raw_response = header + body
+
+        response = Pigeon::Response.parse(raw_response)
+
+        assert_equal 'HTTP/1.0', response.head.http_version
+      end
+    end
+
+    describe 'sending a response' do
+      it 'includes the body when the request method is GET' do
+        header = <<~HTTP.gsub("\n", crlf)
+          HTTP/1.1 200 OK
+          Content-Type: text/plain
+          Content-Length: 5
+          Connection: close
+
+        HTTP
+        body = 'Hello'
+        expected = header + body
+        head = Pigeon::Response::Head.new(
+          status_code: 200,
+          reason_phrase: 'OK',
+          headers: [['content-type', 'text/plain']]
+        )
+        response = Pigeon::Response.new(head:, body:)
+
+        assert_equal expected, response.to_http(request_method: 'GET')
+      end
+
+      it 'serializes the specified HTTP version' do
+        header = <<~HTTP.gsub("\n", crlf)
+          HTTP/1.0 200 OK
+          Content-Type: text/plain
+          Content-Length: 5
+          Connection: close
+
+        HTTP
+        body = 'Hello'
+        expected = header + body
+
+        head = Pigeon::Response::Head.new(
+          http_version: 'HTTP/1.0',
+          status_code: 200,
+          reason_phrase: 'OK',
+          headers: [['content-type', 'text/plain']]
+        )
+        response = Pigeon::Response.new(head:, body: 'Hello')
+
+        assert_equal expected, response.to_http
+      end
+
+      it 'serializes without Content-Type' do
+        header = <<~HTTP.gsub("\n", crlf)
+          HTTP/1.1 200 OK
+          Content-Length: 5
+          Connection: close
+
+        HTTP
+        body = 'Hello'
+        expected = header + body
+
+        head = Pigeon::Response::Head.new(
+          http_version: 'HTTP/1.1',
+          status_code: 200,
+          reason_phrase: 'OK'
+        )
+        response = Pigeon::Response.new(head:, body: 'Hello')
+
+        assert_equal expected, response.to_http
+      end
+    end
+  end
+end
