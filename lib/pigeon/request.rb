@@ -2,7 +2,7 @@
 
 module Pigeon
   class Request
-    attr_reader :method, :target, :http_version, :host
+    attr_reader :method, :target, :http_version, :host, :body
 
     REQUEST_LINE_COMPONENTS = %w[
       Method
@@ -11,21 +11,59 @@ module Pigeon
     ].freeze
     TOKEN_PATTERN = /\A[!#$%&'*+\-.^_`|~0-9A-Za-z]+\z/
     HTTP_VERSION_PATTERN = %r{\AHTTP/[0-9]+\.[0-9]+\z}
+    CONTENT_LENGTH_PATTERN = /\A[0-9]+\z/
+
+    def self.read(io)
+      lines = io.each_line("\n").slice_after { |line| line == Pigeon::CRLF }.first
+      head, = split_message(lines&.join || '')
+      attributes, headers = parse_head(head)
+      body = read_body(io, content_length(headers))
+      new(**attributes, body:)
+    end
 
     def self.parse(raw_request)
-      raise Pigeon::ParseError, 'Empty request' if raw_request.empty?
+      head, = split_message(raw_request)
+      attributes, = parse_head(head)
+      new(**attributes)
+    end
 
-      head, _body = split_message(raw_request)
+    def self.parse_head(head)
       request_line, *header_lines = head.split(Pigeon::CRLF)
-      method, target, http_version = parse_request_line(request_line)
+      method, target, http_version = parse_request_line(request_line.to_s)
       validate_http_version(http_version)
       headers = parse_headers(header_lines)
       host = fetch_host(headers)
 
-      new(method:, target:, http_version:, host:)
+      [{ method:, target:, http_version:, host: }, headers]
     end
+    private_class_method :parse_head
+
+    def self.content_length(headers)
+      if headers.any? { |name, _| name == 'transfer-encoding' }
+        raise Pigeon::ParseError, 'Transfer-Encoding is not supported by read'
+      end
+
+      lengths = headers.filter { |header| header.first == 'content-length' }
+      return 0 if lengths.empty?
+
+      value = lengths.first.last
+      raise ParseError, 'Invalid Content-Length' unless lengths.size == 1 && value.match?(CONTENT_LENGTH_PATTERN)
+
+      Integer(value, 10)
+    end
+    private_class_method :content_length
+
+    def self.read_body(io, length)
+      body = io.read(length) || ''
+      raise Pigeon::ParseError, 'Body is shorter than Content-Length' if body.bytesize < length
+
+      body
+    end
+    private_class_method :read_body
 
     def self.split_message(raw_request)
+      raise Pigeon::ParseError, 'Empty request' if raw_request.empty?
+
       head, separator, body = raw_request.partition(Pigeon::CRLF * 2)
 
       raise Pigeon::ParseError, 'Missing header terminator' if separator.empty?
@@ -77,22 +115,15 @@ module Pigeon
     end
     private_class_method :validate_http_version
 
-    def initialize(method:, target:, http_version: 'HTTP/1.1', host:)
+    def initialize(method:, target:, http_version: 'HTTP/1.1', host:, body: '')
       @method = method
       @target = target
       @http_version = http_version
       @host = host
+      @body = body
     end
 
-    # ref: https://www.rfc-editor.org/rfc/rfc2616.html#section-4.1
-    # Message Types
-    # generic-message = start-line
-    #                  *(message-header CRLF)
-    #                  CRLF
-    #                  [ message-body ]
-    #
-    # Request-Line = Method SP Request-URI SP HTTP-Version CRLF
-    # ref: https://www.rfc-editor.org/rfc/rfc2616.html#section-5.1
+    # RFC 2616 §§4.1 and 5.1 define the message and request-line formats.
     def to_http
       <<~HTTP.gsub("\n", Pigeon::CRLF)
         #{@method} #{@target} #{@http_version}

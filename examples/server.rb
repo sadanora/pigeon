@@ -7,15 +7,9 @@ server = TCPServer.new('127.0.0.1', 8080)
 puts 'Waiting on 127.0.0.1:8080...'
 
 socket = server.accept
-raw_request = +''
 begin
-  while (line = socket.gets)
-    raw_request << line
-    break if line == "\r\n"
-  end
-
   begin
-    request = Pigeon::Request.parse(raw_request)
+    request = Pigeon::Request.read(socket)
     puts "Method: #{request.method}"
     puts "Target: #{request.target}"
     puts "Host: #{request.host}"
