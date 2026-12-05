@@ -2,6 +2,7 @@
 
 require_relative 'test_helper'
 require 'pigeon'
+require 'stringio'
 
 describe Pigeon::Request do
   describe '#to_http' do
@@ -38,6 +39,75 @@ describe Pigeon::Request do
       HTTP
 
       assert_equal expected, request.to_http
+    end
+  end
+
+  describe '.read' do
+    it 'reads the declared number of body bytes and leaves the next request unread' do
+      header = <<~HTTP.gsub("\n", TestHelper::CRLF)
+        POST /hello HTTP/1.1
+        Host: localhost:8080
+        cOnTeNt-LeNgTh: 15
+
+      HTTP
+      body = 'こんにちは'
+      next_request = <<~HTTP.gsub("\n", TestHelper::CRLF)
+        GET /next HTTP/1.1
+        Host: localhost:8080
+
+      HTTP
+      io = StringIO.new(header + body + next_request)
+
+      request = Pigeon::Request.read(io)
+
+      assert_equal body.bytes, request.body.bytes
+      assert_equal next_request, io.read
+    end
+
+    it 'returns an empty body when Content-Length is absent' do
+      header = <<~HTTP.gsub("\n", TestHelper::CRLF)
+        GET / HTTP/1.1
+        Host: localhost:8080
+
+      HTTP
+      io = StringIO.new(header + header)
+
+      request = Pigeon::Request.read(io)
+
+      assert_equal '', request.body
+      assert_equal header, io.read
+    end
+
+    it 'returns an empty body when Content-Length is zero' do
+      header = <<~HTTP.gsub("\n", TestHelper::CRLF)
+        POST / HTTP/1.1
+        Host: localhost:8080
+        Content-Length: 0
+
+      HTTP
+      next_request = <<~HTTP.gsub("\n", TestHelper::CRLF)
+        GET /next HTTP/1.1
+        Host: localhost:8080
+
+      HTTP
+      io = StringIO.new(header + next_request)
+
+      request = Pigeon::Request.read(io)
+
+      assert_equal '', request.body
+      assert_equal next_request, io.read
+    end
+
+    it 'rejects EOF before the declared body length' do
+      header = <<~HTTP.gsub("\n", TestHelper::CRLF)
+        POST / HTTP/1.1
+        Host: localhost:8080
+        Content-Length: 6
+
+      HTTP
+      io = StringIO.new("#{header}Hello")
+
+      assert_raises(Pigeon::ParseError) { Pigeon::Request.read(io) }
     end
   end
 
