@@ -18,9 +18,15 @@ def log_request(request)
   puts "Host: #{request.host}"
 end
 
+def read_request(socket)
+  reader = Pigeon::Request.read_head(socket)
+  socket.write("HTTP/1.1 100 Continue\r\n\r\n") if reader.expects_continue?
+  reader.read
+end
+
 def handle_connection(socket)
   until socket.eof?
-    request = Pigeon::Request.read(socket)
+    request = read_request(socket)
     log_request(request)
 
     response = build_response(200, 'OK', 'Hello')
@@ -28,10 +34,6 @@ def handle_connection(socket)
     socket.write(response.to_http(request_method: request.method, close_connection:))
     break if close_connection
   end
-rescue Pigeon::ParseError => e
-  warn e.message
-
-  socket.write(build_response(400, 'Bad Request', 'Bad Request').to_http)
 end
 
 TCPServer.open('127.0.0.1', 8080) do |server|
@@ -39,6 +41,11 @@ TCPServer.open('127.0.0.1', 8080) do |server|
   socket = server.accept
   begin
     handle_connection(socket)
+  rescue Pigeon::ExpectationFailed
+    socket.write(build_response(417, 'Expectation Failed', 'Expectation Failed').to_http)
+  rescue Pigeon::ParseError => e
+    warn e.message
+    socket.write(build_response(400, 'Bad Request', 'Bad Request').to_http)
   ensure
     socket.close
   end

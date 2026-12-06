@@ -2,117 +2,52 @@
 
 module Pigeon
   class Request
-    attr_reader :method, :target, :http_version, :host, :body
-
-    REQUEST_LINE_COMPONENTS = %w[
-      Method
-      Request-URI
-      HTTP-Version
-    ].freeze
-    TOKEN_PATTERN = /\A[!#$%&'*+\-.^_`|~0-9A-Za-z]+\z/
-    HTTP_VERSION_PATTERN = %r{\AHTTP/[0-9]+\.[0-9]+\z}
+    attr_reader :head, :body
 
     def self.read(io)
-      lines = io.each_line("\n").slice_after { |line| line == Pigeon::CRLF }.first
-      head, = split_message(lines&.join || '')
-      attributes, headers = parse_head(head)
-      body = BodyReader.new(io, headers).read
-      new(**attributes, body:)
+      Reader.new(io, request_class: self).read
+    end
+
+    def self.read_head(io)
+      reader = Reader.new(io, request_class: self)
+      reader.read_head
+      reader
     end
 
     def self.parse(raw_request)
-      head, = split_message(raw_request)
-      attributes, = parse_head(head)
-      new(**attributes)
+      new(head: Parser.parse_head(raw_request))
     end
 
-    def self.parse_head(head)
-      request_line, *header_lines = head.split(Pigeon::CRLF)
-      method, target, http_version = parse_request_line(request_line.to_s)
-      validate_http_version(http_version)
-      headers = parse_headers(header_lines)
-      host = fetch_host(headers)
-
-      [{ method:, target:, http_version:, host:, headers: }, headers]
-    end
-    private_class_method :parse_head
-
-    def self.split_message(raw_request)
-      raise Pigeon::ParseError, 'Empty request' if raw_request.empty?
-
-      head, separator, body = raw_request.partition(Pigeon::CRLF * 2)
-
-      raise Pigeon::ParseError, 'Missing header terminator' if separator.empty?
-
-      [head, body]
-    end
-    private_class_method :split_message
-
-    def self.parse_request_line(request_line)
-      parts = request_line.split
-
-      unless parts.size == REQUEST_LINE_COMPONENTS.size
-        raise Pigeon::ParseError, "Request line must contain #{REQUEST_LINE_COMPONENTS.join(', ')}"
-      end
-
-      parts
-    end
-    private_class_method :parse_request_line
-
-    def self.parse_headers(header_lines)
-      header_lines.map do |line|
-        name, separator, value = line.partition(':')
-        if name.empty?
-          raise Pigeon::ParseError, 'Header must have a field name'
-        elsif separator.empty?
-          raise Pigeon::ParseError, 'Header line must contain a colon'
-        elsif !TOKEN_PATTERN.match?(name)
-          raise Pigeon::ParseError, 'Header field name must be a token'
-        end
-
-        [name.downcase, value.strip]
-      end
-    end
-    private_class_method :parse_headers
-
-    def self.fetch_host(headers)
-      host_header = headers.find { |name, _value| name == 'host' }
-
-      raise Pigeon::ParseError, 'Header must contain host' unless host_header
-
-      host_header.last
-    end
-    private_class_method :fetch_host
-
-    def self.validate_http_version(http_version)
-      return if HTTP_VERSION_PATTERN.match?(http_version)
-
-      raise Pigeon::ParseError, 'Invalid HTTP version'
-    end
-    private_class_method :validate_http_version
-
-    def initialize(method:, target:, http_version: 'HTTP/1.1', host:, body: '', headers: [%w[connection close]])
-      @method = method
-      @target = target
-      @http_version = http_version
-      @host = host
+    def initialize(head: nil, body: '', **head_attributes)
+      @head = head || Head.new(**head_attributes)
       @body = body
-      @headers = headers
+    end
+
+    def method
+      @head.method
+    end
+
+    def target
+      @head.target
+    end
+
+    def http_version
+      @head.http_version
+    end
+
+    def host
+      @head.host
     end
 
     def persistent?
-      return false unless @http_version == 'HTTP/1.1'
-
-      @headers.none? do |name, value|
-        name == 'connection' && value.split(',').any? { |token| token.strip.casecmp?('close') }
-      end
+      @head.persistent?
     end
 
     # RFC 2616 §§4.1 and 5.1 define the message and request-line formats.
     def to_http
       <<~HTTP.gsub("\n", Pigeon::CRLF)
-        #{@method} #{@target} #{@http_version}
-        Host: #{@host}
+        #{method} #{target} #{http_version}
+        Host: #{host}
         Connection: close
 
       HTTP

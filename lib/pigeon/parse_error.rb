@@ -3,4 +3,7 @@
 module Pigeon
   class ParseError < StandardError
   end
+
+  class ExpectationFailed < ParseError
+  end
 end

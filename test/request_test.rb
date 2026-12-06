@@ -42,6 +42,51 @@ describe Pigeon::Request do
     end
   end
 
+  describe '.read_head' do
+    it 'leaves the body unread while exposing Expect: 100-continue' do
+      header = <<~HTTP.gsub("\n", TestHelper::CRLF)
+        POST / HTTP/1.1
+        Host: localhost:8080
+        Expect: 100-Continue
+        Content-Length: 5
+
+      HTTP
+      io = StringIO.new("#{header}Hello")
+      reader = Pigeon::Request.read_head(io)
+
+      assert_predicate reader, :expects_continue?
+      assert_equal header.bytesize, io.pos
+      request = reader.read
+      assert_same reader.read_head, request.head
+      assert_equal 'Hello', request.body
+    end
+
+    it 'rejects an unsupported expectation before reading the body' do
+      header = <<~HTTP.gsub("\n", TestHelper::CRLF)
+        POST / HTTP/1.1
+        Host: localhost:8080
+        Expect: other
+        Content-Length: 5
+
+      HTTP
+      io = StringIO.new("#{header}Hello")
+
+      assert_raises(Pigeon::ExpectationFailed) { Pigeon::Request.read_head(io) }
+      assert_equal 'Hello', io.read
+    end
+
+    it 'rejects invalid body framing during the header phase' do
+      header = <<~HTTP.gsub("\n", TestHelper::CRLF)
+        POST / HTTP/1.1
+        Host: localhost:8080
+        Expect: 100-continue
+        Content-Length: invalid
+
+      HTTP
+      assert_raises(Pigeon::ParseError) { Pigeon::Request.read_head(StringIO.new(header)) }
+    end
+  end
+
   describe '.read' do
     it 'allows persistence for HTTP/1.1 unless a Connection field includes close' do
       first_request = <<~HTTP.gsub("\n", TestHelper::CRLF)
