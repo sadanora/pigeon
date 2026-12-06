@@ -50,11 +50,11 @@ describe Pigeon::Response do
     end
 
     describe 'receiving unsupported message framing' do
-      it 'rejects a response with Transfer-Encoding' do
+      it 'rejects a response with an unsupported transfer coding' do
         header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
           Content-Type: text/plain
-          Transfer-Encoding: chunked
+          Transfer-Encoding: gzip, chunked
 
         HTTP
         body = <<~HTTP.gsub("\n", TestHelper::CRLF)

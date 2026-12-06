@@ -25,5 +25,10 @@ module Pigeon
     def transfer_encoding?
       @headers.any? { |name, _value| name == 'transfer-encoding' }
     end
+
+    def chunked?
+      encodings = @headers.filter_map { |name, value| value if name == 'transfer-encoding' }
+      encodings.size == 1 && encodings.first.casecmp?('chunked')
+    end
   end
 end
