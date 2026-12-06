@@ -55,7 +55,7 @@ describe Pigeon::Response::Parser do
 
       parsed_head = Pigeon::Response::Parser.parse_head(head)
 
-      assert_equal 'HTTP/1.1', parsed_head.http_version
+      assert_equal Pigeon::HTTPVersion.new(major: 1, minor: 1), parsed_head.http_version
       assert_equal 200, parsed_head.status_code
       assert_equal 'OK', parsed_head.reason_phrase
       assert_equal [

@@ -188,9 +188,9 @@ describe Pigeon::Response do
         assert_equal "Hello\r\nWorld", response.body
       end
 
-      it 'preserves the HTTP version' do
+      it 'normalizes the HTTP version when reading a response' do
         header = <<~HTTP.gsub("\n", TestHelper::CRLF)
-          HTTP/1.0 200 OK
+          HTTP/01.00 200 OK
           Content-Type: text/plain
           Content-Length: 5
           Connection: close
@@ -201,8 +201,8 @@ describe Pigeon::Response do
 
         response = Pigeon::Response.parse(raw_response)
 
-        assert_equal 'HTTP/1.0', response.head.http_version
-        assert_equal Pigeon::HTTPVersion.new(major: 1, minor: 0), response.head.version
+        assert_equal Pigeon::HTTPVersion.new(major: 1, minor: 0), response.head.http_version
+        assert response.to_http.start_with?("HTTP/1.0 200 OK\r\n")
       end
     end
 

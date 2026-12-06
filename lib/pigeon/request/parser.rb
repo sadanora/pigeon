@@ -20,10 +20,7 @@ module Pigeon
       request_line, *header_lines = head.split(Pigeon::CRLF)
       method, target, http_version = parse_request_line(request_line.to_s)
       headers = parse_headers(header_lines)
-      parsed_head = Request::Head.new(method:, target:, http_version:, host: fetch_host(headers), headers:)
-      raise Pigeon::ParseError, 'Invalid HTTP version' unless parsed_head.version
-
-      parsed_head
+      Request::Head.new(method:, target:, http_version:, host: fetch_host(headers), headers:)
     end
 
     private

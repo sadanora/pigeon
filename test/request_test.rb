@@ -97,8 +97,8 @@ describe Pigeon::Request do
       assert_predicate reader, :expects_continue?
       request = reader.read
       assert_predicate request, :persistent?
-      assert_equal 'HTTP/01.01', request.http_version
-      assert_equal Pigeon::HTTPVersion.new(major: 1, minor: 1), request.head.version
+      assert_equal 'HTTP/1.1', request.http_version
+      assert_equal Pigeon::HTTPVersion.new(major: 1, minor: 1), request.head.http_version
     end
 
     it 'rejects an unsupported expectation before reading the body' do

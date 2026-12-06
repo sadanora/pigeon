@@ -2,7 +2,7 @@
 
 module Pigeon
   class Request::Head
-    attr_reader :method, :target, :http_version, :version, :host, :headers
+    attr_reader :method, :target, :http_version, :host, :headers
 
     def initialize(
       method:,
@@ -13,8 +13,7 @@ module Pigeon
     )
       @method = method
       @target = target
-      @http_version = http_version.dup.freeze
-      @version = HTTPVersion.parse(@http_version)
+      @http_version = HTTPVersion.parse!(http_version)
       @host = host
       @headers = headers
     end
@@ -24,7 +23,7 @@ module Pigeon
     end
 
     def persistent?
-      return false unless @version&.http_1_1_or_later?
+      return false unless @http_version.http_1_1_or_later?
 
       header_values('connection').none? do |value|
         value.split(',').any? { |token| token.strip.casecmp?('close') }
@@ -32,7 +31,7 @@ module Pigeon
     end
 
     def expects_continue?
-      return false unless @version&.http_1_1_or_later?
+      return false unless @http_version.http_1_1_or_later?
 
       expectations = header_values('expect')
       return false if expectations.empty?

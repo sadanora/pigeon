@@ -32,7 +32,7 @@ module Pigeon
     end
 
     def http_version
-      @head.http_version
+      @head.http_version.to_s
     end
 
     def host

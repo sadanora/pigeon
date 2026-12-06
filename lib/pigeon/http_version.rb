@@ -16,8 +16,22 @@ module Pigeon
       new(major:, minor:)
     end
 
+    # Raises ParseError when a version is required.
+    def self.parse!(value)
+      parse(value) || raise(ParseError, 'Invalid HTTP version')
+    end
+
+    # RFC 2616 §3.1 requires senders to omit leading zeros.
+    def to_s
+      "HTTP/#{major}.#{minor}"
+    end
+
     def http_1?
       major == 1
+    end
+
+    def http_1_1?
+      http_1? && minor == 1
     end
 
     def http_1_1_or_later?
