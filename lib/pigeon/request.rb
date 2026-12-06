@@ -11,13 +11,12 @@ module Pigeon
     ].freeze
     TOKEN_PATTERN = /\A[!#$%&'*+\-.^_`|~0-9A-Za-z]+\z/
     HTTP_VERSION_PATTERN = %r{\AHTTP/[0-9]+\.[0-9]+\z}
-    CONTENT_LENGTH_PATTERN = /\A[0-9]+\z/
 
     def self.read(io)
       lines = io.each_line("\n").slice_after { |line| line == Pigeon::CRLF }.first
       head, = split_message(lines&.join || '')
       attributes, headers = parse_head(head)
-      body = read_body(io, content_length(headers))
+      body = BodyReader.new(io, headers).read
       new(**attributes, body:)
     end
 
@@ -37,29 +36,6 @@ module Pigeon
       [{ method:, target:, http_version:, host: }, headers]
     end
     private_class_method :parse_head
-
-    def self.content_length(headers)
-      if headers.any? { |name, _| name == 'transfer-encoding' }
-        raise Pigeon::ParseError, 'Transfer-Encoding is not supported by read'
-      end
-
-      lengths = headers.filter { |header| header.first == 'content-length' }
-      return 0 if lengths.empty?
-
-      value = lengths.first.last
-      raise ParseError, 'Invalid Content-Length' unless lengths.size == 1 && value.match?(CONTENT_LENGTH_PATTERN)
-
-      Integer(value, 10)
-    end
-    private_class_method :content_length
-
-    def self.read_body(io, length)
-      body = io.read(length) || ''
-      raise Pigeon::ParseError, 'Body is shorter than Content-Length' if body.bytesize < length
-
-      body
-    end
-    private_class_method :read_body
 
     def self.split_message(raw_request)
       raise Pigeon::ParseError, 'Empty request' if raw_request.empty?

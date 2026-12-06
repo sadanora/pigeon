@@ -43,6 +43,50 @@ describe Pigeon::Request do
   end
 
   describe '.read' do
+    it 'decodes a chunked body and leaves the next request unread' do
+      raw_request = <<~HTTP.gsub("\n", TestHelper::CRLF)
+        POST /hello HTTP/1.1
+        Host: localhost:8080
+        Transfer-Encoding: Chunked
+
+        F
+        こんにちは
+        1
+        !
+        0
+        X-Note: done
+
+      HTTP
+      next_request = <<~HTTP.gsub("\n", TestHelper::CRLF)
+        GET /next HTTP/1.1
+        Host: localhost:8080
+
+      HTTP
+      io = StringIO.new(raw_request + next_request)
+
+      request = Pigeon::Request.read(io)
+
+      assert_equal 'こんにちは!'.bytes, request.body.bytes
+      assert_equal next_request, io.read
+    end
+
+    it 'rejects a request with both Transfer-Encoding and Content-Length' do
+      raw_request = <<~HTTP.gsub("\n", TestHelper::CRLF)
+        POST /hello HTTP/1.1
+        Host: localhost:8080
+        Transfer-Encoding: chunked
+        Content-Length: 0
+
+        0
+
+      HTTP
+      io = StringIO.new(raw_request)
+
+      error = assert_raises(Pigeon::ParseError) { Pigeon::Request.read(io) }
+
+      assert_equal 'Conflicting Transfer-Encoding and Content-Length', error.message
+    end
+
     it 'reads the declared number of body bytes and leaves the next request unread' do
       header = <<~HTTP.gsub("\n", TestHelper::CRLF)
         POST /hello HTTP/1.1
