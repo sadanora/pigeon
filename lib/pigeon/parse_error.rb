@@ -6,4 +6,7 @@ module Pigeon
 
   class ExpectationFailed < ParseError
   end
+
+  class UnsupportedHttpVersion < ParseError
+  end
 end

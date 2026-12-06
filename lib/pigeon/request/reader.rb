@@ -14,6 +14,8 @@ module Pigeon
 
       lines = @io.each_line("\n").slice_after { |line| line == Pigeon::CRLF }.first
       head = Request::Parser.parse_head(lines&.join || '')
+      raise UnsupportedHttpVersion, "Unsupported HTTP version: #{head.http_version}" unless head.major_version == 1
+
       @body_length = body_length(head)
       @expects_continue = head.expects_continue?
       @head = head

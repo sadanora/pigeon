@@ -43,6 +43,9 @@ TCPServer.open('127.0.0.1', 8080) do |server|
     handle_connection(socket)
   rescue Pigeon::ExpectationFailed
     socket.write(build_response(417, 'Expectation Failed', 'Expectation Failed').to_http)
+  rescue Pigeon::UnsupportedHttpVersion
+    reason = 'HTTP Version Not Supported'
+    socket.write(build_response(505, reason, reason).to_http)
   rescue Pigeon::ParseError => e
     warn e.message
     socket.write(build_response(400, 'Bad Request', 'Bad Request').to_http)

@@ -16,6 +16,10 @@ module Pigeon
       @headers.filter_map { |name, value| value if name == field }
     end
 
+    def major_version
+      @http_version.delete_prefix('HTTP/').partition('.').first.to_i
+    end
+
     def persistent?
       return false unless @http_version == 'HTTP/1.1'
 

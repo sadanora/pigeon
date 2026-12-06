@@ -43,6 +43,29 @@ describe Pigeon::Request do
   end
 
   describe '.read_head' do
+    it 'rejects unsupported major versions before reading the body' do
+      header = <<~HTTP.gsub("\n", TestHelper::CRLF)
+        POST / HTTP/99.42
+        Host: localhost:8080
+        Content-Length: 5
+
+      HTTP
+      io = StringIO.new("#{header}Hello")
+
+      assert_raises(Pigeon::UnsupportedHttpVersion) { Pigeon::Request.read_head(io) }
+      assert_equal 'Hello', io.read
+    end
+
+    it 'accepts HTTP/1.0 requests' do
+      header = <<~HTTP.gsub("\n", TestHelper::CRLF)
+        GET / HTTP/1.0
+        Host: localhost:8080
+
+      HTTP
+
+      assert_equal 'HTTP/1.0', Pigeon::Request.read(StringIO.new(header)).http_version
+    end
+
     it 'leaves the body unread while exposing Expect: 100-continue' do
       header = <<~HTTP.gsub("\n", TestHelper::CRLF)
         POST / HTTP/1.1
