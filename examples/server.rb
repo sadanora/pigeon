@@ -3,38 +3,43 @@
 require 'socket'
 require_relative '../lib/pigeon'
 
-server = TCPServer.new('127.0.0.1', 8080)
-puts 'Waiting on 127.0.0.1:8080...'
+def build_response(status_code, reason_phrase, body)
+  head = Pigeon::Response::Head.new(
+    status_code:,
+    reason_phrase:,
+    headers: [['content-type', 'text/plain']]
+  )
+  Pigeon::Response.new(head:, body:)
+end
 
-socket = server.accept
-begin
-  begin
+def log_request(request)
+  puts "Method: #{request.method}"
+  puts "Target: #{request.target}"
+  puts "Host: #{request.host}"
+end
+
+def handle_connection(socket)
+  until socket.eof?
     request = Pigeon::Request.read(socket)
-    puts "Method: #{request.method}"
-    puts "Target: #{request.target}"
-    puts "Host: #{request.host}"
+    log_request(request)
 
-    head = Pigeon::Response::Head.new(
-      status_code: 200,
-      reason_phrase: 'OK',
-      headers: [['content-type', 'text/plain']]
-    )
-    response = Pigeon::Response.new(head:, body: 'Hello')
-  rescue Pigeon::ParseError => e
-    warn e.message
-
-    head = Pigeon::Response::Head.new(
-      status_code: 400,
-      reason_phrase: 'Bad Request',
-      headers: [['content-type', 'text/plain']]
-    )
-    response = Pigeon::Response.new(head:, body: 'Bad Request')
+    response = build_response(200, 'OK', 'Hello')
+    close_connection = !request.persistent?
+    socket.write(response.to_http(request_method: request.method, close_connection:))
+    break if close_connection
   end
+rescue Pigeon::ParseError => e
+  warn e.message
 
-  socket.write(response.to_http(request_method: request&.method))
-  puts 'Response sent. Press Enter to close the connection.'
-  $stdin.gets
-ensure
-  socket.close
-  server.close
+  socket.write(build_response(400, 'Bad Request', 'Bad Request').to_http)
+end
+
+TCPServer.open('127.0.0.1', 8080) do |server|
+  puts 'Waiting on 127.0.0.1:8080...'
+  socket = server.accept
+  begin
+    handle_connection(socket)
+  ensure
+    socket.close
+  end
 end

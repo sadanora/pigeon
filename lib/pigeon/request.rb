@@ -33,7 +33,7 @@ module Pigeon
       headers = parse_headers(header_lines)
       host = fetch_host(headers)
 
-      [{ method:, target:, http_version:, host: }, headers]
+      [{ method:, target:, http_version:, host:, headers: }, headers]
     end
     private_class_method :parse_head
 
@@ -91,12 +91,21 @@ module Pigeon
     end
     private_class_method :validate_http_version
 
-    def initialize(method:, target:, http_version: 'HTTP/1.1', host:, body: '')
+    def initialize(method:, target:, http_version: 'HTTP/1.1', host:, body: '', headers: [%w[connection close]])
       @method = method
       @target = target
       @http_version = http_version
       @host = host
       @body = body
+      @headers = headers
+    end
+
+    def persistent?
+      return false unless @http_version == 'HTTP/1.1'
+
+      @headers.none? do |name, value|
+        name == 'connection' && value.split(',').any? { |token| token.strip.casecmp?('close') }
+      end
     end
 
     # RFC 2616 §§4.1 and 5.1 define the message and request-line formats.

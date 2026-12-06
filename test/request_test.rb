@@ -43,6 +43,25 @@ describe Pigeon::Request do
   end
 
   describe '.read' do
+    it 'allows persistence for HTTP/1.1 unless a Connection field includes close' do
+      first_request = <<~HTTP.gsub("\n", TestHelper::CRLF)
+        GET / HTTP/1.1
+        Host: localhost:8080
+
+      HTTP
+      second_request = <<~HTTP.gsub("\n", TestHelper::CRLF)
+        GET /next HTTP/1.1
+        Host: localhost:8080
+        Connection: example
+        Connection: another, Close
+
+      HTTP
+      io = StringIO.new(first_request + second_request)
+
+      assert_predicate Pigeon::Request.read(io), :persistent?
+      refute_predicate Pigeon::Request.read(io), :persistent?
+    end
+
     it 'decodes a chunked body and leaves the next request unread' do
       raw_request = <<~HTTP.gsub("\n", TestHelper::CRLF)
         POST /hello HTTP/1.1

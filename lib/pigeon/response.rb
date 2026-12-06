@@ -17,12 +17,12 @@ module Pigeon
     #                   | entity-header ) CRLF) ; Section 7.1
     #                 CRLF
     #                 [ message-body ]          ; Section 7.2
-    def to_http(request_method: nil)
+    def to_http(request_method: nil, close_connection: true)
       headers = [
         "#{@head.http_version} #{@head.status_code} #{@head.reason_phrase}",
         ("Content-Type: #{@head.content_type}" unless @head.content_type.nil?),
         content_length_header,
-        'Connection: close'
+        ('Connection: close' if close_connection)
       ].compact
 
       headers.join(Pigeon::CRLF) + (Pigeon::CRLF * 2) + body_to_send(request_method:)
