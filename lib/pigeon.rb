@@ -5,6 +5,7 @@ module Pigeon
 end
 
 require_relative 'pigeon/parse_error'
+require_relative 'pigeon/chunked_decoder'
 require_relative 'pigeon/request'
 require_relative 'pigeon/response'
 require_relative 'pigeon/response/head'
