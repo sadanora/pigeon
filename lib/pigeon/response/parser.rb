@@ -25,13 +25,16 @@ module Pigeon
       http_version, status_code, reason_phrase = parse_status_line(status_line)
       headers = parse_headers(header_lines)
 
-      Response::Head.new(
+      parsed_head = Response::Head.new(
         http_version:,
         status_code:,
         reason_phrase:,
         headers:,
         content_length: parse_content_length(headers)
       )
+      raise Pigeon::ParseError, 'Invalid HTTP version' unless parsed_head.version
+
+      parsed_head
     end
 
     private
@@ -48,16 +51,9 @@ module Pigeon
 
     def parse_status_line(status_line)
       http_version, status_code, reason_phrase = status_line.split(' ', 3)
-      validate_http_version(http_version)
       validate_status_code(status_code)
 
       [http_version, Integer(status_code, 10), reason_phrase]
-    end
-
-    def validate_http_version(http_version)
-      return if HTTPVersion.valid?(http_version)
-
-      raise Pigeon::ParseError, 'Invalid HTTP version'
     end
 
     def validate_status_code(status_code)

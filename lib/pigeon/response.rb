@@ -27,10 +27,9 @@ module Pigeon
         return
       end
 
-      unless HTTPVersion.allows_chunked_response?(
-        request_version: request_http_version,
-        response_version: @head.http_version
-      )
+      request_version = HTTPVersion.parse(request_http_version)
+      # The status line uses the version string verbatim. RFC 2616 §3.1 forbids leading zeros on send.
+      unless @head.http_version == 'HTTP/1.1' && request_version&.http_1_1_or_later?
         raise ArgumentError, 'Chunked transfer requires HTTP/1.1'
       end
 

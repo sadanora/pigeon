@@ -1,33 +1,27 @@
 # frozen_string_literal: true
 
 module Pigeon
-  module HTTPVersion
-    HTTP_1_1 = 'HTTP/1.1'
+  class HTTPVersion < Data.define(:major, :minor)
     PATTERN = %r{\AHTTP/(?<major>[0-9]+)\.(?<minor>[0-9]+)\z}
 
-    def self.valid?(value)
-      PATTERN.match?(value)
-    end
-
-    def self.http_1?(value)
+    # Returns nil for malformed version strings so callers can handle them.
+    # RFC 2616 §3.1 requires receivers to ignore leading zeros.
+    # ref: https://www.rfc-editor.org/rfc/rfc2616.html#section-3.1
+    def self.parse(value)
       match = PATTERN.match(value)
-      return false unless match
+      return unless match
 
-      major_version = match[:major].to_i
-      major_version == 1
+      major = match[:major].to_i
+      minor = match[:minor].to_i
+      new(major:, minor:)
     end
 
-    def self.http_1_1_or_later?(value)
-      match = PATTERN.match(value)
-      return false unless match
-
-      major_version = match[:major].to_i
-      minor_version = match[:minor].to_i
-      major_version == 1 && minor_version.positive?
+    def http_1?
+      major == 1
     end
 
-    def self.allows_chunked_response?(request_version:, response_version:)
-      response_version == HTTP_1_1 && http_1_1_or_later?(request_version)
+    def http_1_1_or_later?
+      http_1? && minor.positive?
     end
   end
 end

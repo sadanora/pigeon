@@ -202,6 +202,7 @@ describe Pigeon::Response do
         response = Pigeon::Response.parse(raw_response)
 
         assert_equal 'HTTP/1.0', response.head.http_version
+        assert_equal Pigeon::HTTPVersion.new(major: 1, minor: 0), response.head.version
       end
     end
 

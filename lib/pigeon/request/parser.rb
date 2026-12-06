@@ -19,11 +19,11 @@ module Pigeon
 
       request_line, *header_lines = head.split(Pigeon::CRLF)
       method, target, http_version = parse_request_line(request_line.to_s)
-      validate_http_version(http_version)
       headers = parse_headers(header_lines)
-      host = fetch_host(headers)
+      parsed_head = Request::Head.new(method:, target:, http_version:, host: fetch_host(headers), headers:)
+      raise Pigeon::ParseError, 'Invalid HTTP version' unless parsed_head.version
 
-      Request::Head.new(method:, target:, http_version:, host:, headers:)
+      parsed_head
     end
 
     private
@@ -59,12 +59,6 @@ module Pigeon
       raise Pigeon::ParseError, 'Header must contain host' unless host_header
 
       host_header.last
-    end
-
-    def validate_http_version(http_version)
-      return if HTTPVersion.valid?(http_version)
-
-      raise Pigeon::ParseError, 'Invalid HTTP version'
     end
   end
 end
