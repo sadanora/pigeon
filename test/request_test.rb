@@ -84,6 +84,20 @@ describe Pigeon::Request do
       assert_equal 'Hello', request.body
     end
 
+    it 'uses numeric HTTP/1.1 behavior when the version contains leading zeros' do
+      header = <<~HTTP.gsub("\n", TestHelper::CRLF)
+        POST / HTTP/01.01
+        Host: localhost:8080
+        Expect: 100-continue
+        Content-Length: 5
+
+      HTTP
+      reader = Pigeon::Request.read_head(StringIO.new("#{header}Hello"))
+
+      assert_predicate reader, :expects_continue?
+      assert_predicate reader.read, :persistent?
+    end
+
     it 'rejects an unsupported expectation before reading the body' do
       header = <<~HTTP.gsub("\n", TestHelper::CRLF)
         POST / HTTP/1.1

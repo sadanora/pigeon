@@ -18,14 +18,24 @@ module Pigeon
     #                 CRLF
     #                 [ message-body ]          ; Section 7.2
     def to_http(request_method: nil, close_connection: true)
-      headers = [
-        "#{@head.http_version} #{@head.status_code} #{@head.reason_phrase}",
-        ("Content-Type: #{@head.content_type}" unless @head.content_type.nil?),
-        content_length_header,
-        ('Connection: close' if close_connection)
-      ].compact
+      serialize_head(content_length_header, close_connection:) + body_to_send(request_method:)
+    end
 
-      headers.join(Pigeon::CRLF) + (Pigeon::CRLF * 2) + body_to_send(request_method:)
+    def write_chunked(io, request_http_version:, request_method: nil, close_connection: true)
+      if bodyless?(request_method)
+        io.write(serialize_head(nil, close_connection:))
+        return
+      end
+
+      unless HTTPVersion.allows_chunked_response?(
+        request_version: request_http_version,
+        response_version: @head.http_version
+      )
+        raise ArgumentError, 'Chunked transfer requires HTTP/1.1'
+      end
+
+      io.write(serialize_head('Transfer-Encoding: chunked', close_connection:))
+      ChunkedEncoder.new(io).write(@body)
     end
 
     def self.read(io, request_method: nil)
@@ -38,12 +48,27 @@ module Pigeon
 
     private
 
+    def serialize_head(framing_header, close_connection:)
+      headers = [
+        "#{@head.http_version} #{@head.status_code} #{@head.reason_phrase}",
+        ("Content-Type: #{@head.content_type}" unless @head.content_type.nil?),
+        framing_header,
+        ('Connection: close' if close_connection)
+      ].compact
+
+      headers.join(Pigeon::CRLF) + (Pigeon::CRLF * 2)
+    end
+
     def content_length_header
       "Content-Length: #{@body.bytesize}" unless @head.bodyless?
     end
 
     def body_to_send(request_method:)
-      request_method == 'HEAD' || @head.bodyless? ? '' : @body
+      bodyless?(request_method) ? '' : @body
+    end
+
+    def bodyless?(request_method)
+      request_method == 'HEAD' || @head.bodyless?
     end
   end
 end

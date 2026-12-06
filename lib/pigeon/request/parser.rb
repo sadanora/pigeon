@@ -10,7 +10,6 @@ module Pigeon
       HTTP-Version
     ].freeze
     TOKEN_PATTERN = /\A[!#$%&'*+\-.^_`|~0-9A-Za-z]+\z/
-    HTTP_VERSION_PATTERN = %r{\AHTTP/[0-9]+\.[0-9]+\z}
 
     def parse_head(raw_request)
       raise Pigeon::ParseError, 'Empty request' if raw_request.empty?
@@ -63,7 +62,7 @@ module Pigeon
     end
 
     def validate_http_version(http_version)
-      return if HTTP_VERSION_PATTERN.match?(http_version)
+      return if HTTPVersion.valid?(http_version)
 
       raise Pigeon::ParseError, 'Invalid HTTP version'
     end

@@ -16,12 +16,8 @@ module Pigeon
       @headers.filter_map { |name, value| value if name == field }
     end
 
-    def major_version
-      @http_version.delete_prefix('HTTP/').partition('.').first.to_i
-    end
-
     def persistent?
-      return false unless @http_version == 'HTTP/1.1'
+      return false unless HTTPVersion.http_1_1_or_later?(@http_version)
 
       header_values('connection').none? do |value|
         value.split(',').any? { |token| token.strip.casecmp?('close') }
@@ -29,7 +25,7 @@ module Pigeon
     end
 
     def expects_continue?
-      return false unless @http_version == 'HTTP/1.1'
+      return false unless HTTPVersion.http_1_1_or_later?(@http_version)
 
       expectations = header_values('expect')
       return false if expectations.empty?

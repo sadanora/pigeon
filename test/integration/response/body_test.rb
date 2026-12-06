@@ -206,6 +206,61 @@ describe Pigeon::Response do
     end
 
     describe 'sending a response' do
+      it 'streams chunks to an IO and skips empty pieces' do
+        io = StringIO.new
+        head = Pigeon::Response::Head.new(status_code: 200, reason_phrase: 'OK')
+        body = Enumerator.new do |chunks|
+          assert_includes io.string, "Transfer-Encoding: chunked\r\n\r\n"
+          chunks << 'こんにちは'
+          chunks << ''
+          assert io.string.end_with?("f\r\nこんにちは\r\n")
+          chunks << '!'
+        end
+        response = Pigeon::Response.new(head:, body:)
+
+        response.write_chunked(io, request_http_version: 'HTTP/1.1', close_connection: false)
+
+        expected = <<~HTTP.gsub("\n", TestHelper::CRLF)
+          HTTP/1.1 200 OK
+          Transfer-Encoding: chunked
+
+          f
+          こんにちは
+          1
+          !
+          0
+
+        HTTP
+        assert_equal expected, io.string
+      end
+
+      it 'rejects chunked responses to HTTP/1.0 requests before writing' do
+        io = StringIO.new
+        head = Pigeon::Response::Head.new(status_code: 200, reason_phrase: 'OK')
+        response = Pigeon::Response.new(head:, body: ['Hello'])
+
+        assert_raises(ArgumentError) { response.write_chunked(io, request_http_version: 'HTTP/1.0') }
+        assert_empty io.string
+      end
+
+      it 'sends only the headers for HEAD and 204 responses without consuming the stream' do
+        body = Enumerator.new { flunk 'Unexpected body enumeration' }
+        [[200, 'OK', 'HEAD'], [204, 'No Content', 'GET']].each do |status_code, reason_phrase, request_method|
+          io = StringIO.new
+          head = Pigeon::Response::Head.new(status_code:, reason_phrase:)
+          response = Pigeon::Response.new(head:, body:)
+
+          response.write_chunked(io, request_http_version: 'HTTP/1.1', request_method:)
+
+          expected = <<~HTTP.gsub("\n", TestHelper::CRLF)
+            HTTP/1.1 #{status_code} #{reason_phrase}
+            Connection: close
+
+          HTTP
+          assert_equal expected, io.string
+        end
+      end
+
       it 'includes the body when the request method is GET' do
         header = <<~HTTP.gsub("\n", TestHelper::CRLF)
           HTTP/1.1 200 OK
